@@ -261,6 +261,15 @@ const restoreEnvironment = () => {
     assert.strictEqual(searchResults.length, 1);
     assert.strictEqual(searchResults[0].id, 'txn-search-1');
 
+    const blankStatusSuccess = CyberSourcePaymentHelper.normalizeTransaction({
+      applicationInformation: { applications: [{ name: 'ics_auth', reasonCode: '100' }] },
+    });
+    assert.strictEqual(CyberSourcePaymentHelper.hasSuccessfulAuthorization(blankStatusSuccess), true);
+    assert.strictEqual(CyberSourcePaymentHelper.hasSuccessfulAuthorization({ ...blankStatusSuccess, status: 'DECLINED' }), false);
+    assert.strictEqual(CyberSourcePaymentHelper.hasSuccessfulAuthorization(
+      CyberSourcePaymentHelper.normalizeTransaction({ applicationInformation: { applications: [{ name: 'ics_bill', reasonCode: '100' }] } })
+    ), false);
+
     await assert.rejects(
       () =>
         CyberSourcePaymentHelper.searchTransactionsByReference('bad reference', {

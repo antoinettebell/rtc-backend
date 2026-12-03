@@ -119,6 +119,18 @@ const attempt = {
     'Tap to Pay Payment Needs Review'
   );
 
+  searchResults = [{ id: 'txn-blank-status', status: '', authorizationReasonCode: '100' }];
+  sentNotification = null;
+  const blankStatusSuccess = await reconcileTapToPayAttempt(attempt);
+  assert.strictEqual(blankStatusSuccess.status, 'REVIEW_REQUIRED');
+  assert.strictEqual(sentNotification['vendor-1'].title, 'Tap to Pay Payment Needs Review');
+
+  searchResults = [{ id: 'txn-blank-status', status: '', authorizationReasonCode: '203' }];
+  sentNotification = null;
+  const blankStatusDecline = await reconcileTapToPayAttempt(attempt);
+  assert.strictEqual(blankStatusDecline.status, 'RETRY');
+  assert.strictEqual(sentNotification, null);
+
   completedOrder = { _id: 'order-1', transactionId: 'txn-completed' };
   sentNotification = null;
   const completed = await reconcileTapToPayAttempt(attempt);

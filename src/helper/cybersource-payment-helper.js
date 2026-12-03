@@ -222,12 +222,17 @@ const normalizeTransaction = (transaction = {}) => {
       ).toUpperCase() || null,
     authorizationStatus:
       String(authorizationApplication?.status || '').toUpperCase() || null,
+    authorizationReasonCode:
+      String(authorizationApplication?.reasonCode || '') || null,
     submittedAt: transaction.submitTimeUTC || null,
   };
 };
 
 const hasSuccessfulAuthorization = (transaction) => {
   if (APPROVED_STATUSES.has(transaction.status)) return true;
+  // Search summaries may omit status while the authorization application
+  // reports success. Do not override an explicit pending or failed status.
+  if (!transaction.status && transaction.authorizationReasonCode === '100') return true;
   if (
     FAILED_TRANSACTION_STATUSES.has(transaction.status) ||
     transaction.reasonCode !== '100'
