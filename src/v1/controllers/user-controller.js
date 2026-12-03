@@ -1397,6 +1397,7 @@ exports.sendNotification = async (req, res, next) => {
         noteData[item._id.toString()] = {
           title,
           body: description,
+          data: { activityType: 'ADMIN_BROADCAST' },
         };
       }
     });

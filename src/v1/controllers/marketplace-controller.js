@@ -135,6 +135,8 @@ const {
   MarketplaceBidModel,
   MarketplacePaymentModel,
   MarketplaceVendorNotificationModel,
+  AdminNotificationModel,
+  TapToPayPaymentAttemptModel,
   OperationalNotificationModel,
   CoordinatorComplianceProfileModel,
 } = require('../../models');
@@ -7091,7 +7093,31 @@ exports.vendorNotificationSummary = async (req, res, next) => {
       };
     });
 
+    const [adminMessages, paymentReviews] = await Promise.all([
+      AdminNotificationModel.find({ sentTo: req.user._id }).sort({ sentAt: -1 }).limit(50).lean(),
+      TapToPayPaymentAttemptModel.find({
+        vendor_user_id: req.user._id,
+        actor_type: 'VENDOR',
+        status: 'REVIEW_REQUIRED',
+      }).sort({ updatedAt: -1 }).limit(50).lean(),
+    ]);
+    const adminNotificationList = adminMessages.map((item) => ({
+      id: `admin-${item._id}`,
+      type: 'ADMIN_BROADCAST',
+      title: item.title,
+      subtitle: item.description,
+      occurred_at: item.sentAt,
+    }));
+    const reviewNotificationList = paymentReviews.map((item) => ({
+      id: `tap-to-pay-review-${item._id}`,
+      type: 'TAP_TO_PAY_PAYMENT_REVIEW_REQUIRED',
+      title: 'Tap to Pay Payment Needs Review',
+      subtitle: `Order #${item.order_number} may have been approved, but RDC could not finish the order. Do not charge the customer again. Contact support.`,
+      occurred_at: item.updatedAt,
+    }));
     const marketplaceNotificationList = [
+      ...reviewNotificationList,
+      ...adminNotificationList,
       ...refundNotificationList,
       ...persistedMarketplaceNotificationList,
       ...operationalNotificationList,
