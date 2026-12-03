@@ -4538,6 +4538,28 @@ exports.add = async (req, res, next) => {
         console.error('Walk-up Tap to Pay verification failed', {
           code: verificationError.code,
         });
+        // Diagnostic only: compare the identifier sent by the app with the
+        // search results without logging either identifier or changing the
+        // outcome of verification. Search indexing can lag behind a charge.
+        void CyberSourcePaymentHelper.searchTransactionsByReference(tapToPayAttempt.reference)
+          .then((matches) => {
+            console.info('Walk-up Tap to Pay reference diagnostic', {
+              orderNumber: tapToPayAttempt.order_number,
+              matchCount: matches.length,
+              identifierMatchesSearch: matches.some((item) => item.id === nativeTransactionId),
+              amountMatchesSearch: matches.some((item) =>
+                Math.round(item.amount * 100) === Math.round(Number(total) * 100)
+              ),
+              statuses: matches.map((item) => item.status || 'EMPTY'),
+            });
+          })
+          .catch((error) => {
+            console.info('Walk-up Tap to Pay reference diagnostic unavailable', {
+              orderNumber: tapToPayAttempt.order_number,
+              status: error?.status || error?.statusCode || null,
+              code: error?.code || null,
+            });
+          });
         return res.error(
           new Error('Tap to Pay could not be verified with the payment processor.'),
           502
