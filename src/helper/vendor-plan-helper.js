@@ -46,14 +46,16 @@ const VENDOR_PLAN_TIERS = {
       'Sales Tax Reporting',
       '1 media/social link',
       '3-day payouts',
+      'Walk-Up Payment Acceptance (Cash/Tap to Pay, Vendor Only)',
     ],
     capabilities: {
       payoutTiming: 'THREE_DAY',
       deliveryAcceptance: true,
+      walkUpPos: true,
       employeeLogin: false,
       employeeWalkUpPos: false,
-      walkUpPosPaymentMethods: [],
-      tapToPay: false,
+      walkUpPosPaymentMethods: ['CASH', 'TAP_TO_PAY'],
+      tapToPay: true,
       eventMarketplace: false,
       multipleTruckUnits: false,
       maxSocialMediaLinks: 1,
@@ -75,15 +77,15 @@ const VENDOR_PLAN_TIERS = {
       '2 media/social links',
       '2-day payouts',
       'Employee Login/Cashier Mode',
-      'Walk-Up Payment Acceptance (Cash Only)',
+      'Walk-Up Payment Acceptance (Cash/Tap to Pay)',
     ],
     capabilities: {
       payoutTiming: 'TWO_DAY',
       deliveryAcceptance: true,
       employeeLogin: true,
       employeeWalkUpPos: true,
-      walkUpPosPaymentMethods: ['CASH'],
-      tapToPay: false,
+      walkUpPosPaymentMethods: ['CASH', 'TAP_TO_PAY'],
+      tapToPay: true,
       eventMarketplace: false,
       multipleTruckUnits: false,
       maxSocialMediaLinks: 2,
@@ -251,12 +253,14 @@ const assertVendorPlanCapability = (plan, capability, message) => {
   return capabilities;
 };
 
-const assertWalkUpPosPaymentMethodAllowed = (plan, paymentMethod) => {
-  const capabilities = assertVendorPlanCapability(
-    plan,
-    'employeeWalkUpPos',
-    'Walk-up ordering is not included in your current plan. Upgrade your plan to use this feature.'
-  );
+const assertWalkUpPosPaymentMethodAllowed = (plan, paymentMethod, actorType = 'VENDOR') => {
+  const capabilities = getVendorPlanCapabilities(plan);
+  const allowed = actorType === 'EMPLOYEE'
+    ? capabilities.employeeLogin && capabilities.employeeWalkUpPos
+    : capabilities.walkUpPos || capabilities.employeeWalkUpPos;
+  if (!allowed) {
+    throw buildCapabilityError('Walk-up ordering is not included in your current plan. Upgrade your plan to use this feature.');
+  }
 
   const allowedMethods = capabilities.walkUpPosPaymentMethods || [];
   if (paymentMethod && !allowedMethods.includes(paymentMethod)) {

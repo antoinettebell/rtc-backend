@@ -53,7 +53,12 @@ const {
   roundCurrency,
 } = require('../../helper/order-bogo-pricing-helper');
 const VendorComplianceService = require('../services/vendor-compliance-service');
-const { OrderModel, TapToPayPaymentAttemptModel, CustomerOrderSupportIssueModel } = require('../../models');
+const {
+  OrderModel,
+  TapToPayPaymentAttemptModel,
+  TapToPayTerminalModel,
+  CustomerOrderSupportIssueModel,
+} = require('../../models');
 const {
   SUPPORT_PHONE_NUMBER,
   ROLLING_WINDOW_MS,
@@ -420,9 +425,9 @@ const getFoodTruckVendorTierRate = async (foodTruck) => {
   return Number(normalizeVendorPlan(plan)?.rate || 0);
 };
 
-const assertVendorPosAccess = async (foodTruck, paymentMethod) => {
+const assertVendorPosAccess = async (foodTruck, paymentMethod, actorType) => {
   const plan = await getFoodTruckPlan(foodTruck);
-  assertWalkUpPosPaymentMethodAllowed(plan, paymentMethod);
+  assertWalkUpPosPaymentMethodAllowed(plan, paymentMethod, actorType);
 
   if (paymentMethod === 'TAP_TO_PAY') {
     assertVendorPlanCapability(
@@ -1833,7 +1838,7 @@ exports.validateOrder = async (req, res, next) => {
       return res.error(new Error('Food truck not found or access denied'), 404);
     }
     const vendorTierAtTransaction = vendorPosOrder
-      ? await assertVendorPosAccess(foodTruck, paymentMethod || 'CASH')
+      ? await assertVendorPosAccess(foodTruck, paymentMethod || 'CASH', user.userType)
       : null;
     if (vendorPosOrder) {
       await assertActiveEmployeeSession(user);
@@ -3874,6 +3879,7 @@ exports.add = async (req, res, next) => {
         invoiceNumber = null,
         accountNumber = null,
         accountType = null,
+        tapToPayDeviceId = null,
         tapToPayAttemptId = null,
         locationId,
         couponId,
@@ -3923,7 +3929,7 @@ exports.add = async (req, res, next) => {
       return res.error(new Error('Food truck not found or access denied'), 404);
     }
     const vendorTierAtTransaction = vendorPosOrder
-      ? await assertVendorPosAccess(foodTruck, normalizedPaymentMethod)
+      ? await assertVendorPosAccess(foodTruck, normalizedPaymentMethod, user.userType)
       : null;
     if (vendorPosOrder) {
       await assertActiveEmployeeSession(user);
@@ -4398,6 +4404,8 @@ exports.add = async (req, res, next) => {
     total = roundCurrency(total + normalizedFoodTruckTip);
 
     let tapToPayAttempt = null;
+    let verifiedTapToPayTransaction = null;
+    let verifiedTapToPayTerminal = null;
     if (vendorPosOrder && normalizedPaymentMethod === 'TAP_TO_PAY') {
       tapToPayAttempt = await TapToPayPaymentAttemptModel.findOne({
         _id: tapToPayAttemptId,
@@ -4509,7 +4517,7 @@ exports.add = async (req, res, next) => {
       }
 
       try {
-        await CyberSourcePaymentHelper.verifyTransaction({
+        verifiedTapToPayTransaction = await CyberSourcePaymentHelper.verifyTransaction({
           transactionId: nativeTransactionId,
           expectedAmount: total,
           expectedCurrency: 'USD',
@@ -4530,10 +4538,50 @@ exports.add = async (req, res, next) => {
         console.error('Walk-up Tap to Pay verification failed', {
           code: verificationError.code,
         });
+        // Diagnostic only: compare the identifier sent by the app with the
+        // search results without logging either identifier or changing the
+        // outcome of verification. Search indexing can lag behind a charge.
+        void CyberSourcePaymentHelper.searchTransactionsByReference(tapToPayAttempt.reference)
+          .then((matches) => {
+            console.info('Walk-up Tap to Pay reference diagnostic', {
+              orderNumber: tapToPayAttempt.order_number,
+              matchCount: matches.length,
+              identifierMatchesSearch: matches.some((item) => item.id === nativeTransactionId),
+              amountMatchesSearch: matches.some((item) =>
+                Math.round(item.amount * 100) === Math.round(Number(total) * 100)
+              ),
+              statuses: matches.map((item) => item.status || 'EMPTY'),
+            });
+          })
+          .catch((error) => {
+            console.info('Walk-up Tap to Pay reference diagnostic unavailable', {
+              orderNumber: tapToPayAttempt.order_number,
+              status: error?.status || error?.statusCode || null,
+              code: error?.code || null,
+            });
+          });
         return res.error(
           new Error('Tap to Pay could not be verified with the payment processor.'),
           502
         );
+      }
+
+      const normalizedDeviceId = String(tapToPayDeviceId || '').trim();
+      if (normalizedDeviceId) {
+        try {
+          verifiedTapToPayTerminal = await TapToPayTerminalModel.findOne({
+            food_truck_id: foodTruck._id,
+            device_id: normalizedDeviceId,
+            status: 'ACTIVE',
+          })
+            .select('_id device_id')
+            .lean();
+        } catch (terminalLookupError) {
+          // A reconciliation snapshot must never reject a verified payment.
+          console.warn('Tap to Pay terminal snapshot lookup failed', {
+            code: terminalLookupError?.code || null,
+          });
+        }
       }
     }
 
@@ -4628,10 +4676,15 @@ exports.add = async (req, res, next) => {
       paymentMethod: normalizedPaymentMethod,
       paymentStatus: normalizedPaymentStatus,
       transactionId,
-      authCode,
+      authCode: verifiedTapToPayTransaction?.authCode || authCode,
       invoiceNumber,
       accountNumber,
       accountType,
+      cybersourceNetworkTransactionId:
+        verifiedTapToPayTransaction?.networkTransactionId || null,
+      cybersourceTerminalId: verifiedTapToPayTransaction?.terminalId || null,
+      tapToPayDeviceId: verifiedTapToPayTerminal?.device_id || null,
+      tapToPayTerminalRecordId: verifiedTapToPayTerminal?._id || null,
       statusTime: buildInitialStatusTime(initialOrderStatus),
     });
 

@@ -153,9 +153,9 @@ const createState = ({ eventStatus = 'OPEN', closedAt = null, closeDate = null, 
 		assert.equal(result.error, undefined);
 		assert.equal(state.application.status, 'PAYMENT_DUE');
 		assert.equal(state.counters.paymentCreates, 1);
-		assert.equal(state.createdPayment.fee_amount, 0);
-		assert.equal(state.createdPayment.total_amount, 100);
-		assert.equal(state.createdPayment.fee_rate, 0);
+		assert.equal(state.createdPayment.fee_amount, 2);
+		assert.equal(state.createdPayment.total_amount, 102);
+		assert.equal(state.createdPayment.fee_rate, 0.02);
 		assert.equal(state.counters.saves, 1);
 		assert.equal(state.counters.emails, 1);
 		assert.match(state.counters.emailArgs[0][2], /recorded successfully/);

@@ -104,6 +104,7 @@ const {
 } = require('../../helper/marketplace-vendor-fee-refund');
 const {
   COORDINATOR_AWARD_FEE_RATE,
+  MARKETPLACE_VENDOR_EVENT_FEE_RATE,
   getCoordinatorAwardFeeAmount,
   getFinalEventPaymentAmounts,
   getMarketplaceVendorApplicationCheckoutFeeAmount,
@@ -135,6 +136,8 @@ const {
   MarketplaceBidModel,
   MarketplacePaymentModel,
   MarketplaceVendorNotificationModel,
+  AdminNotificationModel,
+  TapToPayPaymentAttemptModel,
   OperationalNotificationModel,
   CoordinatorComplianceProfileModel,
 } = require('../../models');
@@ -2294,7 +2297,7 @@ const decorateRepositoryFiles = async (attachments = []) => {
 };
 
 const getVendorMarketplaceFoodTruck = async (userId, options = {}) => {
-  const { enforceCompliance = true } = options;
+  const { enforceCompliance = true, allowMissingCoiForBrowse = false } = options;
   const vendorUser = await UserService.getById(userId);
   if (
     !vendorUser ||
@@ -2327,8 +2330,11 @@ const getVendorMarketplaceFoodTruck = async (userId, options = {}) => {
 
   if (enforceCompliance) {
     const summary = await VendorComplianceService.calculateComplianceSummary(foodTruck);
-    if (!summary.eligible || !summary.can_bid) {
-      const error = buildError(summary.message || 'Please update your compliance paperwork.', 409);
+    if (!summary.eligible || (!summary.can_bid && !allowMissingCoiForBrowse)) {
+      const message = summary.eligible && !summary.can_bid
+        ? 'A verified, unexpired Certificate of Insurance is required before submitting a marketplace bid or application.'
+        : summary.message || 'Please update your compliance paperwork.';
+      const error = buildError(message, 409);
       error.compliance = summary;
       throw error;
     }
@@ -4484,7 +4490,7 @@ const applyEventVendorApplicationSelections = async (
         payer_type: 'VENDOR',
         payment_type: 'VENDOR_EVENT_FEE',
         base_amount: subtotal,
-        fee_rate: 0,
+        fee_rate: MARKETPLACE_VENDOR_EVENT_FEE_RATE,
         fee_amount: fee,
         total_amount: roundMoney(subtotal + fee),
         coordinator_payout_amount: subtotal,
@@ -5647,7 +5653,10 @@ exports.getOpenEvents = async (req, res, next) => {
       throw buildError('Only vendors can view open marketplace events', 403);
     }
 
-    await getVendorMarketplaceFoodTruck(req.user._id);
+    const foodTruck = await getVendorMarketplaceFoodTruck(req.user._id, {
+      allowMissingCoiForBrowse: true,
+    });
+    const compliance = await VendorComplianceService.calculateComplianceSummary(foodTruck);
     await closeExpiredMarketplaceEvents();
 
     const [vendorBids, vendorApplications] = await Promise.all([
@@ -5720,6 +5729,12 @@ exports.getOpenEvents = async (req, res, next) => {
         total,
         page,
         totalPages: Math.max(1, Math.ceil(total / limit)),
+        marketplaceEligibility: {
+          canApply: compliance.can_bid === true,
+          message: compliance.can_bid
+            ? null
+            : 'A verified, unexpired Certificate of Insurance is required before submitting a marketplace bid or application.',
+        },
       },
       'Open marketplace events'
     );
@@ -7079,7 +7094,31 @@ exports.vendorNotificationSummary = async (req, res, next) => {
       };
     });
 
+    const [adminMessages, paymentReviews] = await Promise.all([
+      AdminNotificationModel.find({ sentTo: req.user._id }).sort({ sentAt: -1 }).limit(50).lean(),
+      TapToPayPaymentAttemptModel.find({
+        vendor_user_id: req.user._id,
+        actor_type: 'VENDOR',
+        status: 'REVIEW_REQUIRED',
+      }).sort({ updatedAt: -1 }).limit(50).lean(),
+    ]);
+    const adminNotificationList = adminMessages.map((item) => ({
+      id: `admin-${item._id}`,
+      type: 'ADMIN_BROADCAST',
+      title: item.title,
+      subtitle: item.description,
+      occurred_at: item.sentAt,
+    }));
+    const reviewNotificationList = paymentReviews.map((item) => ({
+      id: `tap-to-pay-review-${item._id}`,
+      type: 'TAP_TO_PAY_PAYMENT_REVIEW_REQUIRED',
+      title: 'Tap to Pay Payment Needs Review',
+      subtitle: `Order #${item.order_number} may have been approved, but RDC could not finish the order. Do not charge the customer again. Contact support.`,
+      occurred_at: item.updatedAt,
+    }));
     const marketplaceNotificationList = [
+      ...reviewNotificationList,
+      ...adminNotificationList,
       ...refundNotificationList,
       ...persistedMarketplaceNotificationList,
       ...operationalNotificationList,

@@ -138,7 +138,8 @@ const reconcileTapToPayAttempt = async (
   }
 
   const approvedTransaction = transactions.find((transaction) =>
-    APPROVED_STATUSES.has(transaction.status)
+    APPROVED_STATUSES.has(transaction.status) ||
+    (!transaction.status && transaction.authorizationReasonCode === '100')
   );
   const declinedTransaction = transactions.find((transaction) =>
     NOT_APPROVED_STATUSES.has(transaction.status)

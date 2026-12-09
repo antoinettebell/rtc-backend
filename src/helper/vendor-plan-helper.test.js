@@ -27,10 +27,9 @@ for (const plan of plans) {
 }
 
 assert(!basic.details.includes('1099 Reporting'));
-assert(!basic.details.some((detail) => /walk.?up/i.test(detail)));
+assert(basic.details.includes('Walk-Up Payment Acceptance (Cash/Tap to Pay, Vendor Only)'));
 assert(platinum.details.includes('1099 Reporting'));
-assert(platinum.details.includes('Walk-Up Payment Acceptance (Cash Only)'));
-assert(!platinum.details.some((detail) => /tap.?to.?pay/i.test(detail)));
+assert(platinum.details.includes('Walk-Up Payment Acceptance (Cash/Tap to Pay)'));
 assert(elite.details.includes('1099 Reporting'));
 assert(elite.details.includes('Walk-Up Payment Acceptance (Cash/Tap to Pay)'));
 
@@ -38,7 +37,12 @@ assert.strictEqual(basic.capabilities.employeeLogin, false);
 assert.strictEqual(canUseWalkupPOS({ slug: 'SUB_BASIC' }), false);
 assert.strictEqual(canUseWalkupPOS({ slug: 'SUB_PLATINUM' }), true);
 assert.strictEqual(canUseWalkupPOS({ slug: 'SUB_ELITE' }), true);
-assert.strictEqual(canUseTapToPay({ slug: 'SUB_PLATINUM' }), false);
+assert.strictEqual(canUseTapToPay({ slug: 'SUB_BASIC' }), true);
+assert.strictEqual(canUseTapToPay({ slug: 'SUB_PLATINUM' }), true);
+assert.doesNotThrow(() => assertWalkUpPosPaymentMethodAllowed({ slug: 'SUB_BASIC' }, 'TAP_TO_PAY', 'VENDOR'));
+assert.throws(() => assertWalkUpPosPaymentMethodAllowed({ slug: 'SUB_BASIC' }, 'TAP_TO_PAY', 'EMPLOYEE'), /Walk-up ordering is not included/);
+assert.doesNotThrow(() => assertWalkUpPosPaymentMethodAllowed({ slug: 'SUB_PLATINUM' }, 'TAP_TO_PAY', 'EMPLOYEE'));
+assert.doesNotThrow(() => assertWalkUpPosPaymentMethodAllowed({ slug: 'SUB_ELITE' }, 'TAP_TO_PAY', 'EMPLOYEE'));
 assert.strictEqual(
   canUseWalkupPOS({ slug: 'SUB_ELITE', capabilities: { employeeWalkUpPos: false, walkUpPosPaymentMethods: [] } }),
   true
@@ -47,18 +51,8 @@ assert.strictEqual(
   canUseWalkupPOS({ slug: 'SUB_BASIC', capabilities: { walkUpPos: true, walkUpPosPaymentMethods: ['CASH'] } }),
   false
 );
-assert.throws(() => {
-  try {
-    assertWalkUpPosPaymentMethodAllowed({ slug: 'SUB_BASIC' }, 'CASH');
-  } catch (error) {
-    assert.strictEqual(error.code, 403);
-    assert.strictEqual(
-      error.message,
-      'Walk-up ordering is not included in your current plan. Upgrade your plan to use this feature.'
-    );
-    throw error;
-  }
-}, /Walk-up ordering is not included/);
+assert.doesNotThrow(() => assertWalkUpPosPaymentMethodAllowed({ slug: 'SUB_BASIC' }, 'CASH', 'VENDOR'));
+assert.throws(() => assertWalkUpPosPaymentMethodAllowed({ slug: 'SUB_BASIC' }, 'CASH', 'EMPLOYEE'), /Walk-up ordering is not included/);
 assert.strictEqual(marketplace.rate, 3.5);
 assert.strictEqual(marketplace.rateType, 'AWARD_CHECKOUT');
 assert.strictEqual(marketplace.capabilities.vendorSubtype, 'EVENT_VENDOR');
@@ -95,8 +89,8 @@ const validateOrderSource = orderControllerSource.slice(
 const addOrderSource = orderControllerSource.slice(
   orderControllerSource.indexOf('exports.add')
 );
-assert.match(validateOrderSource, /await assertVendorPosAccess\(foodTruck, paymentMethod \|\| 'CASH'\)/);
-assert.match(addOrderSource, /await assertVendorPosAccess\(foodTruck, normalizedPaymentMethod\)/);
+assert.match(validateOrderSource, /await assertVendorPosAccess\(foodTruck, paymentMethod \|\| 'CASH', user.userType\)/);
+assert.match(addOrderSource, /await assertVendorPosAccess\(foodTruck, normalizedPaymentMethod, user.userType\)/);
 assert.match(orderControllerSource, /WALK_UP_ORDER_SOURCES/);
 
 console.log('Vendor plan catalog tests passed.');
