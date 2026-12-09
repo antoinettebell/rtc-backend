@@ -425,9 +425,9 @@ const getFoodTruckVendorTierRate = async (foodTruck) => {
   return Number(normalizeVendorPlan(plan)?.rate || 0);
 };
 
-const assertVendorPosAccess = async (foodTruck, paymentMethod) => {
+const assertVendorPosAccess = async (foodTruck, paymentMethod, actorType) => {
   const plan = await getFoodTruckPlan(foodTruck);
-  assertWalkUpPosPaymentMethodAllowed(plan, paymentMethod);
+  assertWalkUpPosPaymentMethodAllowed(plan, paymentMethod, actorType);
 
   if (paymentMethod === 'TAP_TO_PAY') {
     assertVendorPlanCapability(
@@ -1838,7 +1838,7 @@ exports.validateOrder = async (req, res, next) => {
       return res.error(new Error('Food truck not found or access denied'), 404);
     }
     const vendorTierAtTransaction = vendorPosOrder
-      ? await assertVendorPosAccess(foodTruck, paymentMethod || 'CASH')
+      ? await assertVendorPosAccess(foodTruck, paymentMethod || 'CASH', user.userType)
       : null;
     if (vendorPosOrder) {
       await assertActiveEmployeeSession(user);
@@ -3929,7 +3929,7 @@ exports.add = async (req, res, next) => {
       return res.error(new Error('Food truck not found or access denied'), 404);
     }
     const vendorTierAtTransaction = vendorPosOrder
-      ? await assertVendorPosAccess(foodTruck, normalizedPaymentMethod)
+      ? await assertVendorPosAccess(foodTruck, normalizedPaymentMethod, user.userType)
       : null;
     if (vendorPosOrder) {
       await assertActiveEmployeeSession(user);

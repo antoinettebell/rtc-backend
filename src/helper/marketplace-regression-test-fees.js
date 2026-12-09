@@ -4,14 +4,14 @@ const roundMoney = (value) =>
 // Marketplace fees are persisted as decimal rates (for example, 0.035 is 3.5%).
 const COORDINATOR_AWARD_FEE_RATE = 0.035;
 const FINAL_EVENT_PAYMENT_FEE_RATE = 0.035;
+const MARKETPLACE_VENDOR_EVENT_FEE_RATE = 0.02;
 
 const getCoordinatorAwardFeeAmount = (baseAmount) =>
   roundMoney(baseAmount * COORDINATOR_AWARD_FEE_RATE);
 
-// Marketplace Vendor application checkout has no platform surcharge. The
-// vendor pays the event's configured fee exactly as entered.
-const getMarketplaceVendorApplicationCheckoutFeeAmount = () =>
-  0;
+// Marketplace Vendors pay a platform fee on the coordinator's event fee.
+const getMarketplaceVendorApplicationCheckoutFeeAmount = (subtotal) =>
+  roundMoney(subtotal * MARKETPLACE_VENDOR_EVENT_FEE_RATE);
 
 // Customer ticket checkout includes the platform processing surcharge.
 const getCustomerTicketProcessingFeeAmount = (ticketSubtotal) =>
@@ -37,6 +37,7 @@ const getFinalEventPaymentAmounts = (awardedAmount, requestedTipAmount) => {
 module.exports = {
   COORDINATOR_AWARD_FEE_RATE,
   FINAL_EVENT_PAYMENT_FEE_RATE,
+  MARKETPLACE_VENDOR_EVENT_FEE_RATE,
   getCoordinatorAwardFeeAmount,
   getCustomerTicketProcessingFeeAmount,
   getFinalEventPaymentAmounts,

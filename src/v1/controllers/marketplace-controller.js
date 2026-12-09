@@ -104,6 +104,7 @@ const {
 } = require('../../helper/marketplace-vendor-fee-refund');
 const {
   COORDINATOR_AWARD_FEE_RATE,
+  MARKETPLACE_VENDOR_EVENT_FEE_RATE,
   getCoordinatorAwardFeeAmount,
   getFinalEventPaymentAmounts,
   getMarketplaceVendorApplicationCheckoutFeeAmount,
@@ -4489,7 +4490,7 @@ const applyEventVendorApplicationSelections = async (
         payer_type: 'VENDOR',
         payment_type: 'VENDOR_EVENT_FEE',
         base_amount: subtotal,
-        fee_rate: 0,
+        fee_rate: MARKETPLACE_VENDOR_EVENT_FEE_RATE,
         fee_amount: fee,
         total_amount: roundMoney(subtotal + fee),
         coordinator_payout_amount: subtotal,
