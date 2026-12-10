@@ -1330,6 +1330,7 @@ exports.prepareGeneralPurchase = async (req, res, next) => {
       subtotal: purchase.subtotal,
       tax_rate: purchase.tax_rate,
       tax_amount: purchase.tax_amount,
+      platform_service_fee: purchase.platform_service_fee,
       total: purchase.total,
       currency: purchase.currency,
       status: purchase.status,

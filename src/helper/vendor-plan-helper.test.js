@@ -54,6 +54,9 @@ assert.strictEqual(
 assert.doesNotThrow(() => assertWalkUpPosPaymentMethodAllowed({ slug: 'SUB_BASIC' }, 'CASH', 'VENDOR'));
 assert.throws(() => assertWalkUpPosPaymentMethodAllowed({ slug: 'SUB_BASIC' }, 'CASH', 'EMPLOYEE'), /Walk-up ordering is not included/);
 assert.strictEqual(marketplace.rate, 3.5);
+assert.strictEqual(marketplace.payoutTimingLabel, basic.payoutTimingLabel);
+assert.strictEqual(marketplace.capabilities.payoutTiming, basic.capabilities.payoutTiming);
+assert(marketplace.details.includes('3-day payouts'));
 assert.strictEqual(marketplace.rateType, 'AWARD_CHECKOUT');
 assert.strictEqual(marketplace.capabilities.vendorSubtype, 'EVENT_VENDOR');
 assert.strictEqual(marketplace.capabilities.maxSocialMediaLinks, 2);

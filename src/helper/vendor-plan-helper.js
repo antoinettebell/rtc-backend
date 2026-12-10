@@ -5,7 +5,7 @@ const VENDOR_PLAN_TIERS = {
     rate: 3.5,
     rateType: 'AWARD_CHECKOUT',
     isPopular: false,
-    payoutTimingLabel: null,
+    payoutTimingLabel: '3-day payout',
     details: [
       '🎪 Apply to festivals, fairs, expos, and community events',
       '📝 Submit event applications and bids directly through the app',
@@ -14,10 +14,12 @@ const VENDOR_PLAN_TIERS = {
       '🖼️ Business logo',
       '📸 Photo gallery (up to 10 photos)',
       'Tap to Pay / General Purchase Checkout',
+      '3-day payouts',
       '3.5% processing fee',
     ],
     capabilities: {
       vendorSubtype: 'EVENT_VENDOR',
+      payoutTiming: 'THREE_DAY',
       eventVendorOnly: true,
       awardCheckoutFeeRate: 3.5,
       eventMarketplace: true,
