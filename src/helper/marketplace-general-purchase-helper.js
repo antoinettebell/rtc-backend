@@ -35,12 +35,14 @@ const buildGeneralPurchaseTotals = ({ items, taxRate }) => {
   }
   const subtotal = money(normalizedItems.reduce((sum, item) => sum + item.line_total, 0));
   const taxAmount = money(subtotal * (normalizedTaxRate / 100));
+  const platformServiceFee = Math.round(Math.round(subtotal * 100) * 0.035) / 100;
   return {
     items: normalizedItems,
     subtotal,
     tax_rate: money(normalizedTaxRate),
     tax_amount: taxAmount,
-    total: money(subtotal + taxAmount),
+    platform_service_fee: platformServiceFee,
+    total: money(subtotal + taxAmount + platformServiceFee),
   };
 };
 

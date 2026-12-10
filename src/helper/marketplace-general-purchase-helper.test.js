@@ -16,7 +16,8 @@ assert.deepStrictEqual(result, {
   subtotal: 27,
   tax_rate: 7.25,
   tax_amount: 1.96,
-  total: 28.96,
+  platform_service_fee: 0.95,
+  total: 29.91,
 });
 assert.throws(() => buildGeneralPurchaseTotals({ items: [], taxRate: 0 }), /between 1 and 50/);
 assert.throws(() => buildGeneralPurchaseTotals({ items: [{ description: '', quantity: 1, unit_price: 1 }], taxRate: 0 }), /description/);

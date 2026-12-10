@@ -25,6 +25,7 @@ const schema = new mongoose.Schema({
   subtotal: { type: Number, required: true, min: 0 },
   tax_rate: { type: Number, required: true, min: 0, max: 25 },
   tax_amount: { type: Number, required: true, min: 0 },
+  platform_service_fee: { type: Number, min: 0 },
   total: { type: Number, required: true, min: 0 },
   currency: { type: String, default: 'USD', uppercase: true },
   customer_phone: { type: String, default: null },
