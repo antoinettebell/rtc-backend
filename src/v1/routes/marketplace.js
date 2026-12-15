@@ -60,6 +60,12 @@ router.post(
 router.get('/event-vendor/events/:eventId/applications', allowedTo(['CUSTOMER']), EventVendorController.eventApplications);
 router.get('/admin/event-vendors', allowedTo(['SUPER_ADMIN']), EventVendorController.adminListProfiles);
 router.get('/admin/event-vendors/:profileId', allowedTo(['SUPER_ADMIN']), EventVendorController.adminGetProfile);
+router.post(
+  '/admin/event-vendors/:profileId/convert-to-food-vendor',
+  allowedTo(['SUPER_ADMIN']),
+  validate(Validation.convertMarketplaceVendorToFoodVendor),
+  EventVendorController.adminConvertToFoodVendor
+);
 router.put('/admin/event-vendors/:profileId/review', allowedTo(['SUPER_ADMIN']), EventVendorController.adminReviewProfile);
 router.patch('/admin/event-vendors/:profileId/tap-to-pay-terminals/:terminalId', allowedTo(['SUPER_ADMIN']), EventVendorController.adminUpdateTapToPayTerminal);
 

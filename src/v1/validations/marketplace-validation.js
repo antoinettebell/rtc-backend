@@ -638,6 +638,15 @@ module.exports = {
     }),
   },
 
+  convertMarketplaceVendorToFoodVendor: {
+    params: Joi.object({
+      profileId: Joi.string().trim().required(),
+    }),
+    body: Joi.object({
+      planId: Joi.string().trim().required(),
+    }),
+  },
+
   startVendorAgreementSigning: {
     body: Joi.object({
       event_id: Joi.string().trim().required(),
