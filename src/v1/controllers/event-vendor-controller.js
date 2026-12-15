@@ -14,6 +14,8 @@ const {
   MarketplaceEventQuestionModel,
   MarketplaceGeneralPurchaseModel,
   TapToPayTerminalModel,
+  FoodTruckModel,
+  PlanModel,
 } = require('../../models');
 const { addObjectWithKey } = require('../../helper/aws');
 const { docusign } = require('../../config');
@@ -1470,6 +1472,66 @@ exports.adminGetProfile = async (req, res, next) => {
       }),
     ]);
     return res.data({ eventVendorProfile: profile, photoList: photos, tapToPayTerminals: terminals, marketplaceCompliance }, 'Marketplace Vendor profile review');
+  } catch (e) { return next(e); }
+};
+
+// This is deliberately a one-way, support-only recovery path for vendors who
+// chose the Marketplace plan during signup.  The Marketplace profile is
+// retained (and archived) for audit/history; it is not deleted.
+exports.adminConvertToFoodVendor = async (req, res, next) => {
+  try {
+    const profile = await EventVendorProfileModel.findOne({
+      profile_id: req.params.profileId,
+      status: 'ACTIVE',
+    });
+    if (!profile) throw error('Marketplace Vendor profile not found', 404);
+
+    const converted = await withTransaction(async (session) => {
+      const [user, plan, existingFoodTruck] = await Promise.all([
+        UserModel.findOne({ _id: profile.vendor_user_id, userType: 'VENDOR' }).session(session),
+        PlanModel.findOne({ _id: req.body.planId, deletedAt: null }).session(session),
+        FoodTruckModel.findOne({ userId: profile.vendor_user_id }).session(session),
+      ]);
+      if (!user || user.vendorSubtype !== 'EVENT_VENDOR') {
+        throw error('This account is no longer an active Marketplace Vendor', 409);
+      }
+      if (existingFoodTruck) throw error('This vendor already has a food-vendor profile', 409);
+      if (!plan || plan.slug === 'SUB_MARKETPLACE_VENDOR' || plan.capabilities?.vendorSubtype === 'EVENT_VENDOR' || plan.capabilities?.eventVendorOnly) {
+        throw error('Select an active food-vendor plan');
+      }
+
+      const [foodTruck] = await FoodTruckModel.create([{
+        userId: user._id,
+        planId: plan._id,
+        name: profile.business_name || user.eventVendorBusinessName || `${user.firstName || ''} ${user.lastName || ''}`.trim() || 'Food Vendor',
+        infoType: 'truck',
+        logo: profile.logo_url || null,
+        legal_business_name: profile.business_name || null,
+        legal_payee_address_line1: user.addressLine1 || null,
+        legal_payee_address_line2: user.addressLine2 || null,
+        legal_payee_address_city: user.addressCity || null,
+        legal_payee_address_state: user.addressState || null,
+        legal_payee_address_postal: user.addressPostal || null,
+        legal_payee_address_country: user.addressCountry || 'US',
+      }], { session });
+
+      await UserModel.updateOne(
+        { _id: user._id, vendorSubtype: 'EVENT_VENDOR' },
+        { $set: { vendorSubtype: 'FOOD_VENDOR', eventVendorBusinessName: null } },
+        { session }
+      );
+      await EventVendorProfileModel.updateOne(
+        { _id: profile._id, status: 'ACTIVE' },
+        { $set: { status: 'INACTIVE' } },
+        { session }
+      );
+      return { foodTruck, plan };
+    });
+
+    return res.data(
+      { foodTruck: converted.foodTruck, plan: converted.plan },
+      'Marketplace Vendor converted to Food Vendor'
+    );
   } catch (e) { return next(e); }
 };
 
