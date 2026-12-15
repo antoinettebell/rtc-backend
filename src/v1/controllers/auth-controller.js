@@ -24,7 +24,6 @@ const fs = require('fs');
 const {
   PlanModel,
   UserModel,
-  MarketplaceVendorComplianceProfileModel,
 } = require('../../models');
 const { hydrateEventVendorUser } = require('../../helper/event-vendor-user-hydration');
 const {
@@ -511,28 +510,10 @@ exports.addVendor = async (req, res, next) => {
     }
     }
 
-    // Marketplace signup seeds an isolated compliance record directly. The
-    // later compliance flow never needs to read an address from the user
-    // profile to prefill its legal-payee address.
-    if (resolvedVendorSubtype === 'EVENT_VENDOR') {
-      await MarketplaceVendorComplianceProfileModel.findOneAndUpdate(
-        { vendor_user_id: user._id },
-        {
-          $setOnInsert: {
-            vendor_user_id: user._id,
-            party_type: 'BUSINESS',
-            legal_name: eventVendorBusinessName || null,
-            mailing_address_line1: addressLine1 || null,
-            mailing_address_line2: addressLine2 || null,
-            mailing_city: addressCity || null,
-            mailing_state: addressState || null,
-            mailing_postal: addressPostal || null,
-            mailing_country: addressCountry || 'US',
-          },
-        },
-        { upsert: true, new: true, setDefaultsOnInsert: true }
-      );
-    }
+    // Marketplace compliance is created when the vendor saves their
+    // Marketplace profile. That profile supplies the required, unique
+    // marketplace_vendor_profile_id; creating compliance during signup would
+    // otherwise attempt an invalid null ID before the profile exists.
 
     const otpVerificationToken = await MailHelper.sendOTP(
       'verify-email',
