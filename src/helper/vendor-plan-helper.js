@@ -1,12 +1,13 @@
 const VENDOR_PLAN_TIERS = {
   SUB_MARKETPLACE_VENDOR: {
-    name: '🎪 Marketplace Vendor',
+    name: '🎪 Merchandise & Service Vendors ONLY',
     titleColor: '#0F766E',
     rate: 3.5,
     rateType: 'AWARD_CHECKOUT',
     isPopular: false,
     payoutTimingLabel: '3-day payout',
     details: [
+      '⚠️ Merchandise & Service Vendors ONLY — not for food vendors, food trucks, or caterers',
       '🎪 Apply to festivals, fairs, expos, and community events',
       '📝 Submit event applications and bids directly through the app',
       '👤 Business profile',
