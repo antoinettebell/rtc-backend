@@ -16,6 +16,11 @@ assert.equal(getComplianceRequirement('BUSINESS_LICENSE').ocrFields.includes('is
 assert.equal(getComplianceRequirement('COI').ocrFields.includes('issue_date'), false);
 assert.equal(getComplianceRequirement('LIQUOR_LICENSE').ocrFields.includes('issue_date'), false);
 assert.ok(getComplianceRequirement('BUSINESS_LICENSE').ocrFields.includes('expiration_date'));
+assert.equal(
+  getComplianceRequirement('BUSINESS_LICENSE').expirationDateOptional,
+  true,
+  'Business permits without an OCR-readable expiration date may pass on name verification'
+);
 assert.ok(getComplianceRequirement('COI').ocrFields.includes('expiration_date'));
 assert.ok(getComplianceRequirement('LIQUOR_LICENSE').ocrFields.includes('expiration_date'));
 assert.equal(getComplianceRequirement('EIN'), null);
@@ -126,7 +131,7 @@ assert.match(
 );
 assert.match(
   serviceSource,
-  /const selectNewestByType =[\s\S]*const latestByType = selectNewestByType\(documents\);[\s\S]*!isExplicitDocumentRetry && document\.ocr_status !== 'not_configured'/,
+  /const selectNewestByType =[\s\S]*const latestByType = selectNewestByType\(documents\);[\s\S]*!isExplicitDocumentRetry\s*&&\s*document\.ocr_status !== 'not_configured'/,
   'Save & Run OCR must submit only newly uploaded documents unless one document is explicitly retried'
 );
 assert.match(

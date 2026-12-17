@@ -18,6 +18,10 @@ const DOCUMENT_TYPES = {
     label: 'Permit/Business License',
     required: true,
     scoreWeight: 1,
+    // Many valid local permits do not publish an expiration date. OCR still
+    // extracts and compares one when present, but its absence must not block
+    // a name-verified business permit.
+    expirationDateOptional: true,
     ocrFields: [
       'license_number',
       'business_name',
