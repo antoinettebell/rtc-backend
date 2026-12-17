@@ -1915,16 +1915,16 @@ const applyOcrResult = async ({ documentId, ocrStatus, extractedFields, errorMes
     document.vendor_entered_expiration_date || document.expiration_date
   );
   const ocrExpirationKey = getDateKey(extractedExpirationDate);
-  const requiresExpirationDate = !!getComplianceRequirement(
-    document.document_type
-  )?.ocrFields?.includes('expiration_date');
+  const expirationRequirement = getComplianceRequirement(document.document_type);
+  const requiresExpirationDate = !!expirationRequirement?.ocrFields?.includes('expiration_date');
+  const allowsMissingOcrExpiration = expirationRequirement?.expirationDateOptional === true;
   const expirationMismatch =
     !isSanitationGrade &&
     vendorExpirationKey &&
     ocrExpirationKey &&
     vendorExpirationKey !== ocrExpirationKey;
   const missingOcrExpiration =
-    requiresExpirationDate && vendorExpirationKey && !ocrExpirationKey;
+    requiresExpirationDate && !allowsMissingOcrExpiration && vendorExpirationKey && !ocrExpirationKey;
 
   if (extractedExpirationDate && !isSanitationGrade && !expirationMismatch) {
     document.expiration_date = asDate(extractedExpirationDate);
