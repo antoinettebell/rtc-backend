@@ -1923,7 +1923,11 @@ const applyOcrResult = async ({ documentId, ocrStatus, extractedFields, errorMes
   }
   document.extracted_fields = normalizedExtractedFields;
   document.ocr_completed_at = new Date();
-  if (document.ocr_status !== 'manual_review') {
+  // Keep a specific OCR/profile mismatch explanation. The Function normally
+  // returns no generic error for a completed scan, so overwriting this with
+  // null would leave an administrator with only "Revalidation Needed" and no
+  // indication whether the W-9 name, tax ID, or a document date failed.
+  if (document.ocr_status !== 'manual_review' && !automaticValidationFailure) {
     document.ocr_error_message = errorMessage || null;
   }
   const extractedExpirationDate = getOcrExpirationDate(extractedFields);

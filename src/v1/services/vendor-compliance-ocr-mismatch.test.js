@@ -144,6 +144,11 @@ assert.match(
 );
 assert.match(
   serviceSource,
+  /document\.ocr_status !== 'manual_review' && !automaticValidationFailure/,
+  'A specific OCR mismatch message must not be cleared by an empty Function error message'
+);
+assert.match(
+  serviceSource,
   /applyOcrMismatchOutcome\(\s*document,\s*expirationMismatch/,
   'Expiration mismatches must use the revalidation-first outcome'
 );
