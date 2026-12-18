@@ -9,7 +9,20 @@ const {
   taxDigits,
   getSelectedTaxIdentifierType,
   getRequiredIdentityDocumentType,
+  asDate,
+  getDateKey,
 } = require('./vendor-compliance-service');
+
+assert.equal(
+  asDate('2027-07-14').toISOString(),
+  '2027-07-14T12:00:00.000Z',
+  'Date-only compliance values must be stored at UTC noon so U.S. displays do not shift backward a day'
+);
+assert.equal(
+  getDateKey('2027-07-14T00:00:00+05:00'),
+  '2027-07-14',
+  'OCR dates with a timezone offset must retain their stated calendar day during comparison'
+);
 
 assert.equal(
   taxDigits('12-345 6789'),

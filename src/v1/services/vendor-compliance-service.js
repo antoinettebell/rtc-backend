@@ -56,13 +56,47 @@ const applyOcrMismatchOutcome = (document, message) => {
   document.ocr_error_message = outcome.errorMessage;
 };
 
+const DATE_ONLY_VALUE = /^(\d{4})-(\d{2})-(\d{2})$/;
+const CALENDAR_DATE_PREFIX = /^(\d{4})-(\d{2})-(\d{2})(?:$|T)/;
+
+const getCalendarDateKey = (value) => {
+  if (typeof value !== 'string') return null;
+  const match = value.trim().match(CALENDAR_DATE_PREFIX);
+  if (!match) return null;
+
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  if (
+    date.getUTCFullYear() !== year ||
+    date.getUTCMonth() !== month - 1 ||
+    date.getUTCDate() !== day
+  ) {
+    return null;
+  }
+  return `${match[1]}-${match[2]}-${match[3]}`;
+};
+
 const asDate = (value) => {
   if (!value) return null;
+  // Compliance issue/expiration fields are calendar dates, not instants.
+  // Persist raw YYYY-MM-DD values at UTC noon so they remain the same day in
+  // U.S. display time zones rather than rendering as the previous evening.
+  if (typeof value === 'string' && DATE_ONLY_VALUE.test(value.trim())) {
+    const dateKey = getCalendarDateKey(value);
+    return dateKey ? new Date(`${dateKey}T12:00:00.000Z`) : null;
+  }
   const date = value instanceof Date ? value : new Date(value);
   return Number.isNaN(date.getTime()) ? null : date;
 };
 
 const getDateKey = (value) => {
+  // OCR date values sometimes include a timezone offset. These are document
+  // calendar dates, so compare their stated YYYY-MM-DD portion rather than
+  // shifting them through UTC first.
+  const calendarDateKey = getCalendarDateKey(value);
+  if (calendarDateKey) return calendarDateKey;
   const date = asDate(value);
   return date ? date.toISOString().slice(0, 10) : null;
 };
@@ -2126,6 +2160,8 @@ module.exports = {
   getSelectedTaxIdentifierType,
   getRequiredIdentityDocumentType,
   getInternalCoreDocumentTypes,
+  asDate,
+  getDateKey,
   taxDigits,
   getTaxIdentifierOcrOutcome,
   getDocumentBusinessNames,
