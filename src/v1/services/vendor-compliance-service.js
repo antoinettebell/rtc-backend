@@ -1917,16 +1917,29 @@ const applyOcrResult = async ({ documentId, ocrStatus, extractedFields, errorMes
   const ocrExpirationKey = getDateKey(extractedExpirationDate);
   const expirationRequirement = getComplianceRequirement(document.document_type);
   const requiresExpirationDate = !!expirationRequirement?.ocrFields?.includes('expiration_date');
-  const allowsMissingOcrExpiration = expirationRequirement?.expirationDateOptional === true;
+  // Business permits can be valid indefinitely. Their identity check is the
+  // OCR business-name match, so an absent or incorrectly inferred expiration
+  // date must never move the permit into revalidation/manual review.
+  const expirationDateIsAdvisory = expirationRequirement?.expirationDateOptional === true;
+  const enforceExpirationDate = requiresExpirationDate && !expirationDateIsAdvisory;
   const expirationMismatch =
+    enforceExpirationDate &&
     !isSanitationGrade &&
     vendorExpirationKey &&
     ocrExpirationKey &&
     vendorExpirationKey !== ocrExpirationKey;
   const missingOcrExpiration =
-    requiresExpirationDate && !allowsMissingOcrExpiration && vendorExpirationKey && !ocrExpirationKey;
+    enforceExpirationDate && vendorExpirationKey && !ocrExpirationKey;
 
-  if (extractedExpirationDate && !isSanitationGrade && !expirationMismatch) {
+  if (
+    extractedExpirationDate &&
+    !isSanitationGrade &&
+    !expirationMismatch &&
+    // Do not replace an existing admin/vendor date with an OCR guess on an
+    // indefinite permit. If the permit had no saved date, retain an OCR date
+    // only when it was actually extracted.
+    (!expirationDateIsAdvisory || !vendorExpirationKey)
+  ) {
     document.expiration_date = asDate(extractedExpirationDate);
   } else if (expirationMismatch && document.vendor_entered_expiration_date) {
     document.expiration_date = asDate(document.vendor_entered_expiration_date);

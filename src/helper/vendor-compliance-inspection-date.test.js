@@ -141,8 +141,13 @@ assert.match(
 );
 assert.match(
   serviceSource,
-  /extractedExpirationDate && !isSanitationGrade && !expirationMismatch[\s\S]*expirationMismatch && document\.vendor_entered_expiration_date[\s\S]*document\.expiration_date = asDate\(document\.vendor_entered_expiration_date\)/,
-  'A mismatched OCR expiration date must not replace the vendor-entered operative date'
+  /const expirationDateIsAdvisory = expirationRequirement\?\.expirationDateOptional === true;[\s\S]*const enforceExpirationDate = requiresExpirationDate && !expirationDateIsAdvisory;[\s\S]*const expirationMismatch =\s*enforceExpirationDate/,
+  'Business permit expiration dates must be advisory and never trigger an OCR mismatch'
+);
+assert.match(
+  serviceSource,
+  /\(!expirationDateIsAdvisory \|\| !vendorExpirationKey\)/,
+  'An advisory permit must not replace an existing saved expiration date with an OCR guess'
 );
 assert.match(
   serviceSource,
